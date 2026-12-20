@@ -1,4 +1,7 @@
+from collections.abc import Iterable
 from typing import Any
+
+from jobradar.domain.models import Vacancy
 
 from jobradar.services.pipeline import Pipeline
 from tests.conftest import FakeSource
@@ -66,3 +69,25 @@ def test_salary_aggregates(row: dict[str, Any]) -> None:
     stats = Pipeline([FakeSource(data)]).run()
 
     assert (stats.salary_min, stats.salary_max, stats.salary_avg) == (1500, 3500, 2500)
+
+
+class FakeRepository:
+    """Підставне сховище: запам'ятовує записане, дублікатів не пише."""
+
+    def __init__(self) -> None:
+        self.saved: dict[tuple[str, str], Vacancy] = {}
+
+    def add_many(self, vacancies: Iterable[Vacancy]) -> int:
+        before = len(self.saved)
+        for vacancy in vacancies:
+            self.saved.setdefault(vacancy.key, vacancy)
+        return len(self.saved) - before
+
+
+def test_run_into_writes_unique_vacancies(rows: list[dict[str, Any]]) -> None:
+    repo = FakeRepository()
+
+    stats = Pipeline([FakeSource(rows)]).run_into(repo)  # type: ignore[arg-type]
+
+    assert (stats.kept, stats.written) == (2, 2)
+    assert Pipeline([FakeSource(rows)]).run_into(repo).written == 0  # type: ignore[arg-type]

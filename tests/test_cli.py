@@ -103,3 +103,17 @@ def test_environment_beats_env_file(
     main([str(jsonl_file)])
 
     assert levels == ["WARNING"]
+
+
+def test_db_flag_writes_and_is_idempotent(
+    jsonl_file: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db = tmp_path / "out.db"
+
+    main([str(jsonl_file), "--db", str(db)])
+    first = capsys.readouterr().out
+    main([str(jsonl_file), "--db", str(db)])
+    second = capsys.readouterr().out
+
+    assert "Записано в базу:     2" in first
+    assert "Записано в базу:     0" in second
