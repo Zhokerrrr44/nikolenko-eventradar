@@ -14,6 +14,9 @@ from .services.ports import Source
 from .sources.csv_file import CsvSource
 from .sources.json_array import JsonArraySource
 from .sources.jsonl import JsonlSource
+from .storage.db import make_engine, make_session_factory, session_scope
+from .storage.models import Base
+from .storage.repository import SqlVacancyRepository
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +40,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("paths", nargs="+", type=Path, help="файли з даними")
     parser.add_argument("--preview", type=int, metavar="N", help="показати перші N записів")
     parser.add_argument("--batch-size", type=int, metavar="N", help="порахувати пакети по N")
+    parser.add_argument("--db", type=Path, metavar="PATH", help="зберегти результат у базу SQLite")
     parser.add_argument(
         "--log-level",
         choices=["DEBUG", "INFO", "WARNING", "ERROR"],
@@ -45,16 +49,30 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def print_stats(stats: PipelineStats) -> None:
+def print_stats(stats: PipelineStats, with_storage: bool = False) -> None:
     """Результат роботи — відповідь користувачеві, тому print, а не журнал."""
     print(f"Прочитано записів:   {stats.read}")
     print(f"Відхилено:           {stats.invalid}")
     print(f"Дублікатів:          {stats.duplicates}")
     print(f"Залишилось:          {stats.kept}")
+    if with_storage:
+        print(f"Записано в базу:     {stats.written}")
     for name, count in stats.by_source.items():
         print(f"  з {name}: {count}")
     for city, count in stats.by_city.most_common(5):
         print(f"  {city}: {count}")
+
+
+def run_with_storage(sources: list[Source], db_path: Path) -> PipelineStats:
+    """Створює схему, якщо її немає, і пише потік вакансій у базу."""
+    engine = make_engine(db_path)
+    Base.metadata.create_all(engine)
+    factory = make_session_factory(engine)
+    try:
+        with session_scope(factory) as session:
+            return Pipeline(sources).run_into(SqlVacancyRepository(session))
+    finally:
+        engine.dispose()
 
 
 def run(args: argparse.Namespace) -> None:
@@ -73,6 +91,9 @@ def run(args: argparse.Namespace) -> None:
         print(f"Пакетів по {args.batch_size}: {count}")
         return
 
+    if args.db:
+        print_stats(run_with_storage(sources, args.db), with_storage=True)
+        return
     print_stats(pipeline.run())
 
 

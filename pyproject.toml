@@ -11,7 +11,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["ruff", "pytest", "pre-commit", "mypy", "pydantic", "pydantic-settings", "import-linter", "pytest-cov"]
+dev = ["ruff==0.6.9", "pytest", "pre-commit", "mypy", "pydantic", "pydantic-settings", "import-linter", "pytest-cov"]
 
 [project.scripts]
 jobradar = "jobradar.cli:main"
