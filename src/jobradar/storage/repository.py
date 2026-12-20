@@ -2,11 +2,16 @@
 
 from collections.abc import Iterable
 
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
 from ..domain.models import Vacancy
+from ..errors import ConflictError
+
+# Єдиний дозволений імпорт із services: модель читання — частина контракту VacancyRepository
+# (див. ignore_imports у pyproject.toml). Логіки сервісів сховище не знає.
+from ..services.read_models import VacancyRecord
 from .models import VacancyRow
 
 
@@ -17,6 +22,22 @@ def _to_row(vacancy: Vacancy) -> dict[str, object]:
         "salary": vacancy.salary,
         "city": vacancy.city,
     }
+
+
+def _to_record(row: VacancyRow) -> VacancyRecord:
+    return VacancyRecord(
+        id=row.id, title=row.title, company=row.company, salary=row.salary, city=row.city
+    )
+
+
+def _filters(city: str | None, min_salary: int | None) -> list[ColumnElement[bool]]:
+    """Умови відбору, спільні для вибірки й підрахунку."""
+    conditions: list[ColumnElement[bool]] = []
+    if city is not None:
+        conditions.append(VacancyRow.city == city)
+    if min_salary is not None:
+        conditions.append(VacancyRow.salary >= min_salary)
+    return conditions
 
 
 def _to_domain(row: VacancyRow) -> Vacancy:
@@ -72,3 +93,43 @@ class SqlVacancyRepository:
         """AVG ігнорує NULL: зарплата «за домовленістю» не тягне середнє вниз."""
         value = self._session.scalar(select(func.avg(VacancyRow.salary)))
         return None if value is None else float(value)
+
+    def get(self, vacancy_id: int) -> VacancyRecord | None:
+        row = self._session.get(VacancyRow, vacancy_id)
+        return None if row is None else _to_record(row)
+
+    def search(
+        self,
+        city: str | None = None,
+        min_salary: int | None = None,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> list[VacancyRecord]:
+        statement = select(VacancyRow)
+        for condition in _filters(city, min_salary):
+            statement = statement.where(condition)
+        rows = self._session.scalars(
+            statement.order_by(VacancyRow.id).limit(limit).offset(offset)
+        ).all()
+        return [_to_record(row) for row in rows]
+
+    def count_matching(self, city: str | None = None, min_salary: int | None = None) -> int:
+        statement = select(func.count()).select_from(VacancyRow)
+        for condition in _filters(city, min_salary):
+            statement = statement.where(condition)
+        return int(self._session.scalar(statement) or 0)
+
+    def add_one(self, vacancy: Vacancy) -> VacancyRecord:
+        """Додає одну вакансію; дублікат за парою «назва + компанія» — ConflictError."""
+        statement = (
+            sqlite_insert(VacancyRow)
+            .values(_to_row(vacancy))
+            .on_conflict_do_nothing(index_elements=["title", "company"])
+            .returning(VacancyRow.id)
+        )
+        new_id = self._session.scalar(statement)
+        if new_id is None:
+            raise ConflictError(
+                f"вакансія «{vacancy.title}» у компанії «{vacancy.company}» уже існує"
+            )
+        return VacancyRecord(new_id, vacancy.title, vacancy.company, vacancy.salary, vacancy.city)

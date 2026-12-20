@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     batch_size: int = 500
     api_token: str = ""
     api_base_url: str = ""
+    db_path: Path = Path("data/jobradar.db")
 
 
 def mask(secret: str) -> str:

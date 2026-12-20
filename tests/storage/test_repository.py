@@ -83,3 +83,44 @@ def test_average_salary_ignores_null(session: Session) -> None:
     repo.add_many([vac("a", salary=1000), vac("b", salary=3000), vac("c", salary=None)])
 
     assert repo.average_salary() == 2000.0
+
+
+def test_get_returns_record_with_id(session: Session) -> None:
+    repo = SqlVacancyRepository(session)
+    repo.add_many([vac("dev")])
+
+    record = repo.get(1)
+
+    assert record is not None and (record.id, record.title) == (1, "dev")
+    assert repo.get(999) is None
+
+
+def test_search_filters_sorts_and_pages(session: Session) -> None:
+    repo = SqlVacancyRepository(session)
+    repo.add_many(
+        [
+            vac("a", salary=1000),
+            vac("b", salary=4000),
+            vac("c", city="Львів"),
+            vac("d", salary=5000),
+        ]
+    )
+
+    assert [r.title for r in repo.search(city="Київ", min_salary=3000)] == ["b", "d"]
+    assert [r.title for r in repo.search(limit=2, offset=1)] == ["b", "c"]
+    assert repo.count_matching(city="Київ") == 3
+    assert repo.count_matching(min_salary=3000) == 2
+
+
+def test_add_one_and_conflict(session: Session) -> None:
+    import pytest
+
+    from jobradar.errors import ConflictError
+
+    repo = SqlVacancyRepository(session)
+    record = repo.add_one(vac("dev"))
+
+    assert record.id == 1
+    with pytest.raises(ConflictError, match="уже існує"):
+        repo.add_one(vac("dev", salary=9999))
+    assert repo.count() == 1
