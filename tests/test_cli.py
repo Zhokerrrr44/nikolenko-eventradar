@@ -74,6 +74,7 @@ def test_setup_configures_root_logger(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(logging, "basicConfig", lambda **kw: calls.append(kw))
 
     logging_setup.setup("debug")
+    assert logging.getLogger("httpx").level == logging.WARNING
 
     assert calls[0]["level"] == "DEBUG"
     assert "%(levelname)" in calls[0]["format"]

@@ -12,3 +12,5 @@ def setup(level: str = "INFO") -> None:
         datefmt="%H:%M:%S",
         stream=sys.stdout,
     )
+    # httpx пише рядок INFO на кожен запит; для звіту про збір це шум
+    logging.getLogger("httpx").setLevel(logging.WARNING)
