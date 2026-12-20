@@ -31,5 +31,56 @@ python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
 pre-commit install
-jobradar
+python scripts/make_dataset.py     # data/large.jsonl, 200 000 записів
 ```
+
+## Команди
+
+| Що зробити | Команда |
+|------------|---------|
+| статистика з файлу (.json / .jsonl / .csv) | `jobradar data/vacancies.json` |
+| кілька джерел одним прогоном | `jobradar data/large.jsonl data/extra.csv` |
+| перші N записів (ліниво) | `jobradar data/large.jsonl --preview 5` |
+| зберегти в SQLite (ідемпотентно) | `jobradar data/large.jsonl --db data/jobradar.db` |
+| міграції схеми | `alembic upgrade head`, `alembic downgrade -1`, `alembic check` |
+| підставний API | `python scripts/fake_api.py --port 8099 [--total 2000 --latency 0.1]` |
+| збір з HTTP-API | `jobradar --api-url http://127.0.0.1:8099 --db data/api.db` |
+| паралельний збір | `jobradar --api-url http://127.0.0.1:8099 --async-api --concurrency 10` |
+| REST API | `uvicorn jobradar.api.app:app --reload` → http://127.0.0.1:8000/docs |
+| рівень журналу | `--log-level DEBUG` або `LOG_LEVEL` у `.env` (див. `.env.example`) |
+| перевірки | `ruff check . && mypy src tests scripts && lint-imports && pytest` |
+
+## Архітектура
+
+```
+src/jobradar/
+├── domain/      Vacancy (frozen, інваріанти), нормалізація назв — без залежностей
+├── services/    Pipeline, VacancyIn (валідація межі), порти Source / VacancySink / VacancyRepository
+├── sources/     JsonlSource, JsonArraySource, CsvSource, ApiSource, AsyncApiSource, HTTP-клієнти
+├── storage/     SQLAlchemy-моделі, session_scope, SqlVacancyRepository
+├── api/         FastAPI: схеми, залежності, маршрути
+├── cli.py       композиційний корінь командного рядка
+└── config.py    Settings (pydantic-settings) і mask()
+```
+
+Правила залежностей перевіряє import-linter (`[tool.importlinter]` у `pyproject.toml`).
+
+## Звіти практичних занять
+
+| Заняття | Гілка | Документ |
+|---------|-------|----------|
+| ПЗ1 Середовище й репозиторій | `feature/project-skeleton` | цей README |
+| ПЗ2 Git-процес і рецензування | `feature/title-normalizer` | `CONTRIBUTING.md` |
+| ПЗ3 Ідіоматичний Python | `refactor/domain-core` | `REFACTORING.md` |
+| ПЗ4 Генераторний конвеєр | `feature/streaming-pipeline` | `PIPELINE.md` |
+| ПЗ5 Типізація | `feature/typed-domain` | `TYPING.md` |
+| ПЗ6 Шари й протоколи | `refactor/layers` | — |
+| ПЗ7 Помилки, журнал, конфігурація | `feature/errors-logging` | — |
+| ПЗ8 Тести | `feature/domain-tests` | `TESTING.md` |
+| ПЗ9 База даних і міграції | `feature/storage` | `STORAGE.md` |
+| ПЗ10 HTTP-клієнт | `feature/http-source` | `API.md` |
+| ПЗ11 REST API | `feature/rest-api` | `REST.md` |
+| ПЗ12 Асинхронний збирач | `feature/async-collector` | `ASYNC.md` |
+
+Гілки йдуть ланцюжком: кожна відгалужена від попередньої, тому pull request-и зливаються в
+`main` по черзі, від ПЗ1 до ПЗ12.
