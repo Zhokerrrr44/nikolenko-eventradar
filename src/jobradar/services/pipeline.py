@@ -1,20 +1,19 @@
-"""Конвеєр обробки: читання -> розбір -> дедуплікація -> агрегація.
+"""Конвеєр обробки: джерела -> розбір -> дедуплікація -> агрегація.
 
-Кожен етап — генератор; матеріалізація відбувається лише у споживача (collect).
+Сервіс залежить лише від протоколу Source; конкретні джерела передає композиційний корінь.
 """
 
 import logging
 from collections import Counter
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from itertools import islice
-from pathlib import Path
 from typing import Any
 
 from pydantic import ValidationError
 
 from ..domain.models import Vacancy
-from ..sources.jsonl import read_rows, read_rows_jsonl
+from .ports import Source
 from .schemas import VacancyIn
 
 logger = logging.getLogger(__name__)
@@ -26,6 +25,7 @@ class PipelineStats:
     invalid: int = 0
     duplicates: int = 0
     kept: int = 0
+    by_source: Counter[str] = field(default_factory=Counter)
     by_city: Counter[str] = field(default_factory=Counter)
     salary_count: int = 0
     salary_sum: int = 0
@@ -37,11 +37,6 @@ class PipelineStats:
         if not self.salary_count:
             return None
         return self.salary_sum / self.salary_count
-
-
-def read_any(path: Path) -> Iterator[dict[str, Any]]:
-    """Обирає спосіб читання за розширенням файлу."""
-    return read_rows_jsonl(path) if path.suffix == ".jsonl" else read_rows(path)
 
 
 def parse_all(
@@ -90,21 +85,23 @@ def batched[T](items: Iterable[T], size: int) -> Iterator[tuple[T, ...]]:
         yield batch
 
 
-def build_pipeline(path: Path, stats: PipelineStats) -> Iterator[Vacancy]:
-    """Збирає ледачий ланцюжок етапів; жодного байта ще не прочитано."""
-    return deduplicate(parse_all(read_any(path), stats), stats)
+class Pipeline:
+    def __init__(self, sources: Sequence[Source]) -> None:
+        self._sources = sources
 
+    def stream(self, stats: PipelineStats) -> Iterator[Vacancy]:
+        """Ледачий потік унікальних вакансій з усіх джерел."""
+        seen: set[tuple[str, str]] = set()  # спільна для всіх джерел
+        for source in self._sources:
+            for vacancy in parse_all(source.read(), stats):
+                if vacancy.key in seen:
+                    stats.duplicates += 1
+                    continue
+                seen.add(vacancy.key)
+                stats.by_source[source.name] += 1
+                yield vacancy
 
-def run(path: Path) -> PipelineStats:
-    stats = PipelineStats()
-    collect(build_pipeline(path, stats), stats)
-    return stats
-
-
-def count_by_city(items: Iterable[Vacancy]) -> Counter[str]:
-    return Counter(vacancy.city for vacancy in items)
-
-
-def load_vacancies(path: Path) -> list[Vacancy]:
-    """Матеріалізує результат свідомо: його використовують двічі."""
-    return list(build_pipeline(path, PipelineStats()))
+    def run(self) -> PipelineStats:
+        stats = PipelineStats()
+        collect(self.stream(stats), stats)
+        return stats

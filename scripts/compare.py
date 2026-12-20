@@ -6,19 +6,19 @@ from pathlib import Path
 
 from jobradar.domain.parsing import to_vacancy
 from jobradar.services.pipeline import PipelineStats, collect, deduplicate, parse_all
-from jobradar.sources.jsonl import read_rows_jsonl
+from jobradar.sources.jsonl import JsonlSource
 
 path = Path("data/large.jsonl")
 
 
 def lazy() -> int:
     stats = PipelineStats()
-    collect(deduplicate(parse_all(read_rows_jsonl(path), stats), stats), stats)
+    collect(deduplicate(parse_all(JsonlSource(path).read(), stats), stats), stats)
     return stats.kept
 
 
 def greedy() -> int:
-    rows = list(read_rows_jsonl(path))  # усе в пам'яті
+    rows = list(JsonlSource(path).read())  # усе в пам'яті
     parsed = [to_vacancy(r) for r in rows]
     valid = [v for v in parsed if v is not None]
     seen, unique = set(), []
@@ -32,7 +32,7 @@ def greedy() -> int:
 def no_dedup() -> int:
     """Контрольний дослід: без множини seen пам'ять мала б упасти до одиниць МБ."""
     stats = PipelineStats()
-    collect(parse_all(read_rows_jsonl(path), stats), stats)
+    collect(parse_all(JsonlSource(path).read(), stats), stats)
     return stats.kept
 
 
