@@ -3,15 +3,21 @@
 Кожен етап — генератор; матеріалізація відбувається лише у споживача (collect).
 """
 
+import logging
 from collections import Counter
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from itertools import islice
 from pathlib import Path
+from typing import Any
+
+from pydantic import ValidationError
 
 from ..domain.models import Vacancy
-from ..domain.parsing import to_vacancy
 from ..sources.json_file import read_rows, read_rows_jsonl
+from ..sources.schemas import VacancyIn
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(slots=True)
@@ -20,7 +26,7 @@ class PipelineStats:
     invalid: int = 0
     duplicates: int = 0
     kept: int = 0
-    by_city: Counter = field(default_factory=Counter)
+    by_city: Counter[str] = field(default_factory=Counter)
     salary_count: int = 0
     salary_sum: int = 0
     salary_min: int | None = None
@@ -33,19 +39,23 @@ class PipelineStats:
         return self.salary_sum / self.salary_count
 
 
-def read_any(path: Path) -> Iterator[dict]:
+def read_any(path: Path) -> Iterator[dict[str, Any]]:
     """Обирає спосіб читання за розширенням файлу."""
     return read_rows_jsonl(path) if path.suffix == ".jsonl" else read_rows(path)
 
 
-def parse_all(rows: Iterable[dict], stats: PipelineStats) -> Iterator[Vacancy]:
+def parse_all(
+    rows: Iterable[dict[str, Any]],
+    stats: PipelineStats,
+) -> Iterator[Vacancy]:
     for row in rows:
         stats.read += 1
-        vacancy = to_vacancy(row)
-        if vacancy is None:
+        try:
+            yield VacancyIn.model_validate(row).to_domain()
+        except ValidationError as exc:
             stats.invalid += 1
+            logger.debug("skip row: %s errors", exc.error_count())
             continue
-        yield vacancy
 
 
 def deduplicate(items: Iterable[Vacancy], stats: PipelineStats) -> Iterator[Vacancy]:
@@ -74,7 +84,7 @@ def collect(items: Iterable[Vacancy], stats: PipelineStats) -> None:
             stats.salary_max = salary
 
 
-def batched(items: Iterable[Vacancy], size: int) -> Iterator[tuple[Vacancy, ...]]:
+def batched[T](items: Iterable[T], size: int) -> Iterator[tuple[T, ...]]:
     iterator = iter(items)
     while batch := tuple(islice(iterator, size)):
         yield batch
