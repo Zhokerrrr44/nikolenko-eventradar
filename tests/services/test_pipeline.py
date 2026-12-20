@@ -1,55 +1,68 @@
-from collections.abc import Iterator
 from typing import Any
 
 from jobradar.services.pipeline import Pipeline
+from tests.conftest import FakeSource
 
 
-class FakeSource:
-    def __init__(self, rows: list[dict[str, Any]], name: str = "fake") -> None:
-        self.name = name
-        self._rows = rows
+def test_invalid_row_is_skipped_not_raised(row: dict[str, Any]) -> None:
+    stats = Pipeline([FakeSource([row, {"title": "", "company": "B"}])]).run()
 
-    def read(self) -> Iterator[dict[str, Any]]:
-        yield from self._rows
-
-
-ROW = {"title": "Dev", "company": "Acme", "salary": "1500", "city": "Київ"}
-
-
-def test_invalid_row_is_skipped_not_raised() -> None:
-    stats = Pipeline([FakeSource([ROW, {"title": "", "company": "B"}])]).run()
     assert stats.invalid == 1 and stats.kept == 1
 
 
-def test_duplicates_across_sources() -> None:
-    stats = Pipeline([FakeSource([ROW], "a"), FakeSource([ROW], "b")]).run()
+def test_duplicates_across_sources(row: dict[str, Any]) -> None:
+    sources = [FakeSource([row], "a"), FakeSource([row], "b")]
+
+    stats = Pipeline(sources).run()
+
     assert stats.duplicates == 1
     assert stats.by_source == {"a": 1}
 
 
-def test_unknown_salary_is_not_an_error() -> None:
-    row = dict(ROW, salary="за домовленістю")
-    stats = Pipeline([FakeSource([row])]).run()
+def test_reference_rows_give_known_numbers(rows: list[dict[str, Any]]) -> None:
+    stats = Pipeline([FakeSource(rows)]).run()
+
+    assert (stats.read, stats.invalid, stats.duplicates, stats.kept) == (4, 1, 1, 2)
+
+
+def test_unknown_salary_is_not_an_error(row: dict[str, Any]) -> None:
+    stats = Pipeline([FakeSource([dict(row, salary="за домовленістю")])]).run()
+
     assert stats.kept == 1 and stats.invalid == 0
+    assert stats.salary_avg is None
 
 
 def test_empty_source_gives_zero_stats() -> None:
     stats = Pipeline([FakeSource([])]).run()
+
     assert (stats.read, stats.kept, stats.invalid, stats.duplicates) == (0, 0, 0, 0)
 
 
-def test_several_cities_are_counted() -> None:
-    rows = [ROW, dict(ROW, company="B", city="Львів"), dict(ROW, company="C", city="Львів")]
-    stats = Pipeline([FakeSource(rows)]).run()
+def test_several_cities_are_counted(row: dict[str, Any]) -> None:
+    data = [row, dict(row, company="B", city="Львів"), dict(row, company="C", city="Львів")]
+
+    stats = Pipeline([FakeSource(data)]).run()
+
     assert stats.by_city == {"Київ": 1, "Львів": 2}
 
 
-def test_negative_salary_is_invalid() -> None:
-    stats = Pipeline([FakeSource([dict(ROW, salary="-300")])]).run()
+def test_negative_salary_is_invalid(row: dict[str, Any]) -> None:
+    stats = Pipeline([FakeSource([dict(row, salary="-300")])]).run()
+
     assert stats.invalid == 1 and stats.kept == 0
 
 
 def test_location_alias_fills_city() -> None:
-    row = {"title": "Dev", "company": "Acme", "location": "Одеса"}
-    stats = Pipeline([FakeSource([row])]).run()
+    data = [{"title": "Dev", "company": "Acme", "location": "Одеса"}]
+
+    stats = Pipeline([FakeSource(data)]).run()
+
     assert stats.by_city == {"Одеса": 1}
+
+
+def test_salary_aggregates(row: dict[str, Any]) -> None:
+    data = [row, dict(row, company="B", salary="3500")]
+
+    stats = Pipeline([FakeSource(data)]).run()
+
+    assert (stats.salary_min, stats.salary_max, stats.salary_avg) == (1500, 3500, 2500)

@@ -9,7 +9,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["ruff", "pytest", "pre-commit", "mypy", "pydantic", "pydantic-settings", "import-linter"]
+dev = ["ruff", "pytest", "pre-commit", "mypy", "pydantic", "pydantic-settings", "import-linter", "pytest-cov"]
 
 [project.scripts]
 jobradar = "jobradar.cli:main"
@@ -21,6 +21,10 @@ build-backend = "setuptools.build_meta"
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
 
 [tool.mypy]
 python_version = "3.12"
