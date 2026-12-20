@@ -11,4 +11,4 @@ repos:
       - id: mypy
         args: [src, tests]
         pass_filenames: false
-        additional_dependencies: [pydantic, pydantic-settings, pytest, sqlalchemy]
+        additional_dependencies: [pydantic, pydantic-settings, pytest, sqlalchemy, httpx]
