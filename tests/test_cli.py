@@ -118,3 +118,36 @@ def test_db_flag_writes_and_is_idempotent(
 
     assert "Записано в базу:     2" in first
     assert "Записано в базу:     0" in second
+
+
+def test_no_sources_is_an_error(caplog: pytest.LogCaptureFixture) -> None:
+    with pytest.raises(SystemExit) as exc:
+        main([])
+
+    assert exc.value.code == 1
+    assert "не вказано жодного джерела" in caplog.text
+
+
+def test_api_url_adds_api_source(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import httpx
+
+    payloads = [
+        {"items": [{"title": "Dev", "company": "Acme", "location": "Львів"}]},
+        {"items": []},
+    ]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        page = int(request.url.params["page"])
+        return httpx.Response(200, json=payloads[page - 1])
+
+    def fake_client(base_url: str, token: str = "") -> httpx.Client:
+        return httpx.Client(transport=httpx.MockTransport(handler), base_url=base_url)
+
+    monkeypatch.setattr("jobradar.cli.make_client", fake_client)
+
+    main(["--api-url", "http://api.test"])
+
+    out = capsys.readouterr().out
+    assert "з api: 1" in out and "Львів: 1" in out
