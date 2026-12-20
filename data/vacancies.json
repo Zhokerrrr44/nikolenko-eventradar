@@ -1,0 +1,15 @@
+[
+    {"title": " Python Developer ", "company": "Acme", "salary": "1500", "city": "Київ"},
+    {"title": "python developer", "company": "Acme", "salary": "1500", "city": "Київ"},
+    {"title": "", "company": "Beta", "salary": "900", "city": "Львів"},
+    {"title": "Data Analyst", "company": "Beta", "salary": "за домовленістю", "city": "Львів"},
+    {"title": "QA Engineer", "company": "Gamma", "salary": "1200", "city": "Одеса"},
+    {"title": "DevOps   Engineer", "company": "Delta", "salary": "3500", "city": "Київ"},
+    {"title": "devops engineer", "company": "Delta", "salary": "3600", "city": "Київ"},
+    {"title": "Frontend Developer", "company": "Acme", "salary": null, "city": "Харків"},
+    {"title": "Backend Developer", "company": "Epsilon", "salary": "4200", "city": "Дніпро"},
+    {"title": "Data Analyst", "company": "Gamma", "salary": "2100", "city": "Львів"},
+    {"title": null, "company": "Zeta", "salary": "1000", "city": "Одеса"},
+    {"title": "ML Engineer", "company": "Omega", "salary": "5000", "city": "Дніпро"},
+    {"title": "Support Engineer", "company": "Beta", "salary": "800", "city": "Харків"}
+]
