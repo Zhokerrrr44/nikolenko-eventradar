@@ -11,5 +11,4 @@ def setup(level: str = "INFO") -> None:
         format="%(asctime)s %(levelname)-8s %(name)s | %(message)s",
         datefmt="%H:%M:%S",
         stream=sys.stdout,
-        force=True,
     )
