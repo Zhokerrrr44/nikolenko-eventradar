@@ -12,6 +12,8 @@ from .logging_setup import setup
 from .services.pipeline import Pipeline, PipelineStats, batched
 from .services.ports import Source
 from .sources.api import ApiSource, make_client
+from .sources.async_api import AsyncApiSource
+from .sources.async_client import make_async_client
 from .sources.csv_file import CsvSource
 from .sources.json_array import JsonArraySource
 from .sources.jsonl import JsonlSource
@@ -40,6 +42,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="jobradar")
     parser.add_argument("paths", nargs="*", type=Path, help="файли з даними")
     parser.add_argument("--api-url", metavar="URL", help="базова адреса HTTP-API вакансій")
+    parser.add_argument(
+        "--async-api", action="store_true", help="читати сторінки API паралельно (asyncio)"
+    )
+    parser.add_argument(
+        "--concurrency", type=int, default=10, metavar="N", help="скільки запитів одночасно"
+    )
     parser.add_argument("--preview", type=int, metavar="N", help="показати перші N записів")
     parser.add_argument("--batch-size", type=int, metavar="N", help="порахувати пакети по N")
     parser.add_argument("--db", type=Path, metavar="PATH", help="зберегти результат у базу SQLite")
@@ -77,13 +85,21 @@ def run_with_storage(sources: list[Source], db_path: Path) -> PipelineStats:
         engine.dispose()
 
 
+def _build_api_source(args: argparse.Namespace, base_url: str, token: str) -> Source:
+    """Один ключ --async-api вирішує, яке джерело збере композиційний корінь."""
+    if args.async_api:
+        client = make_async_client(base_url, token, concurrency=args.concurrency)
+        return AsyncApiSource(client, concurrency=args.concurrency)
+    return ApiSource(make_client(base_url, token))
+
+
 def build_sources(args: argparse.Namespace, settings: Settings) -> list[Source]:
     """Джерела з файлів і (або) з мережі; хоча б одне має бути."""
     sources: list[Source] = [build_source(path) for path in args.paths]
     base_url = args.api_url or settings.api_base_url
     if base_url:
         logger.info("джерело API: %s (токен %s)", base_url, mask(settings.api_token))
-        sources.append(ApiSource(make_client(base_url, settings.api_token)))
+        sources.append(_build_api_source(args, base_url, settings.api_token))
     if not sources:
         raise SourceError("не вказано жодного джерела: файл або --api-url")
     return sources
