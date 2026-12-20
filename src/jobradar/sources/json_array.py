@@ -5,6 +5,8 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
+from ..errors import SourceError
+
 
 class JsonArraySource:
     name = "json"
@@ -13,6 +15,16 @@ class JsonArraySource:
         self._path = path
 
     def read(self) -> Iterator[dict[str, Any]]:
+        try:
+            handle = self._path.open(encoding="utf-8")
+        except OSError as exc:
+            raise SourceError(f"cannot open {self._path}") from exc
+        with handle as f:
+            try:
+                payload = json.load(f)
+            except json.JSONDecodeError as exc:
+                raise SourceError(f"{self._path}: not a valid JSON document") from exc
+        if not isinstance(payload, list):
+            raise SourceError(f"{self._path}: expected a JSON array")
         # Any виправданий: структура запису стане відомою після валідації (VacancyIn)
-        with self._path.open(encoding="utf-8") as f:
-            yield from json.load(f)
+        yield from payload
