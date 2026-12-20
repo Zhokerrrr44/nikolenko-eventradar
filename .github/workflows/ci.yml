@@ -18,7 +18,7 @@ jobs:
       - name: Lint
         run: ruff check . && ruff format --check .
       - name: Type check
-        run: mypy src tests
+        run: mypy src tests scripts
       - name: Architecture contracts
         run: lint-imports
       - name: Tests
