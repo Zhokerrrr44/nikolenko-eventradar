@@ -30,6 +30,10 @@ target-version = "py312"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q --cov=src/jobradar --cov-report=term-missing --cov-fail-under=70"
+filterwarnings = [
+    # starlette радить httpx2; на поведінку тестів не впливає
+    "ignore:Using `httpx` with `starlette.testclient` is deprecated",
+]
 
 [tool.coverage.run]
 source = ["src/jobradar"]
