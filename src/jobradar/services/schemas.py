@@ -3,6 +3,7 @@
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from ..domain.models import Vacancy
+from ..domain.text import normalize_title
 
 
 class VacancyIn(BaseModel):
@@ -23,15 +24,16 @@ class VacancyIn(BaseModel):
                 return None  # «за домовленістю» — зарплата невідома
         return value
 
-    @field_validator("title", "company")
+    @field_validator("company")
     @classmethod
     def strip_spaces(cls, value: str) -> str:
         return " ".join(value.split())
 
     @field_validator("title")
     @classmethod
-    def lowercase(cls, value: str) -> str:
-        return value.lower()
+    def normalize(cls, value: str) -> str:
+        # єдине місце правди: те саме правило, що й у домені
+        return normalize_title(value)
 
     def to_domain(self) -> Vacancy:
         return Vacancy(

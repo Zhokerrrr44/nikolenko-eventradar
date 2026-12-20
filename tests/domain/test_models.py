@@ -5,33 +5,56 @@ import pytest
 from jobradar.domain.models import Vacancy
 
 
+def make(**overrides: object) -> Vacancy:
+    """Будує валідну вакансію, замінюючи лише потрібні поля."""
+    data: dict[str, object] = {
+        "title": "python developer",
+        "company": "Acme",
+        "salary": 1500,
+        "city": "Київ",
+    }
+    data.update(overrides)
+    return Vacancy(**data)  # type: ignore[arg-type]
+
+
 @pytest.mark.parametrize(
-    ("title", "company", "salary"),
+    ("overrides", "message"),
     [
-        (" ", "Acme", 100),  # порожній заголовок
-        ("dev", "", 100),  # порожня компанія
-        ("dev", "Acme", -5),  # від'ємна зарплата
-        ("dev", "Acme", 0),  # нульова зарплата
+        ({"title": ""}, "title must not be empty"),
+        ({"title": "   "}, "title must not be empty"),
+        ({"company": ""}, "company must not be empty"),
+        ({"salary": 0}, "salary must be positive"),
+        ({"salary": -100}, "salary must be positive"),
     ],
 )
-def test_invalid_vacancy_rejected(title: str, company: str, salary: int) -> None:
-    with pytest.raises(ValueError):
-        Vacancy(title, company, salary, "Київ")
+def test_invalid_vacancy_is_rejected(overrides: dict[str, object], message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        make(**overrides)
 
 
-def test_frozen_model_is_hashable() -> None:
-    a = Vacancy("dev", "Acme", 100, "Київ")
-    b = Vacancy("dev", "Acme", 100, "Київ")
-    assert len({a, b}) == 1
+def test_unknown_salary_is_allowed() -> None:
+    assert make(salary=None).salary is None
 
 
-def test_frozen_model_cannot_be_changed() -> None:
-    v = Vacancy("python developer", "Acme", 4200, "Київ")
+def test_key_is_title_and_company() -> None:
+    assert make().key == ("python developer", "Acme")
+
+
+def test_model_is_frozen() -> None:
+    vacancy = make()
+
     with pytest.raises(dataclasses.FrozenInstanceError):
-        v.salary = 5000  # type: ignore[misc]
+        vacancy.salary = 5000  # type: ignore[misc]
 
 
-def test_key_and_senior_level() -> None:
-    v = Vacancy("python developer", "Acme", 4200, "Київ")
-    assert v.key == ("python developer", "Acme")
-    assert v.is_senior_level
+def test_equal_vacancies_merge_in_set() -> None:
+    assert len({make(), make()}) == 1
+    assert len({make(), make(company="Beta")}) == 2
+
+
+@pytest.mark.parametrize(
+    ("salary", "expected"),
+    [(None, False), (1500, False), (2999, False), (3000, True), (9000, True)],
+)
+def test_is_senior_level(salary: int | None, expected: bool) -> None:
+    assert make(salary=salary).is_senior_level is expected
