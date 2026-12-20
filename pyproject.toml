@@ -9,7 +9,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["ruff", "pytest", "pre-commit", "mypy", "pydantic", "pydantic-settings"]
+dev = ["ruff", "pytest", "pre-commit", "mypy", "pydantic", "pydantic-settings", "import-linter"]
 
 [project.scripts]
 jobradar = "jobradar.cli:main"
@@ -29,3 +29,18 @@ show_error_codes = true
 warn_unused_ignores = true
 mypy_path = "src"
 plugins = ["pydantic.mypy"]
+
+[tool.importlinter]
+root_package = "jobradar"
+
+[[tool.importlinter.contracts]]
+name = "Domain is independent"
+type = "forbidden"
+source_modules = ["jobradar.domain"]
+forbidden_modules = ["jobradar.services", "jobradar.sources", "jobradar.cli"]
+
+[[tool.importlinter.contracts]]
+name = "Services do not know adapters"
+type = "forbidden"
+source_modules = ["jobradar.services"]
+forbidden_modules = ["jobradar.sources", "jobradar.cli"]
