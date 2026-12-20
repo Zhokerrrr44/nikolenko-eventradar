@@ -13,7 +13,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from ..domain.models import Vacancy
-from .ports import Source, VacancyRepository
+from .ports import Source, VacancySink
 from .schemas import VacancyIn
 
 logger = logging.getLogger(__name__)
@@ -128,11 +128,11 @@ class Pipeline:
             logger.warning("skipped %d invalid rows", stats.invalid)
         return stats
 
-    def run_into(self, repository: VacancyRepository) -> PipelineStats:
+    def run_into(self, sink: VacancySink) -> PipelineStats:
         """Веде потік вакансій одразу у сховище; у пам'яті — лише одна пачка."""
         stats = PipelineStats()
         logger.info("start processing %d source(s) into storage", len(self._sources))
-        stats.written = repository.add_many(tally(self.stream(stats), stats))
+        stats.written = sink.add_many(tally(self.stream(stats), stats))
         logger.info(
             "done: kept %d, invalid %d, duplicates %d, written %d",
             stats.kept,

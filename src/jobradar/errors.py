@@ -19,3 +19,7 @@ class ConfigError(JobRadarError):
 
 class StorageError(JobRadarError):
     """Проблема зі сховищем: підключення, схема, транзакція."""
+
+
+class ConflictError(JobRadarError):
+    """Дія суперечить наявному стану (наприклад, такий запис уже є)."""

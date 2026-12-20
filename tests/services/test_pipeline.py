@@ -87,7 +87,7 @@ class FakeRepository:
 def test_run_into_writes_unique_vacancies(rows: list[dict[str, Any]]) -> None:
     repo = FakeRepository()
 
-    stats = Pipeline([FakeSource(rows)]).run_into(repo)  # type: ignore[arg-type]
+    stats = Pipeline([FakeSource(rows)]).run_into(repo)
 
     assert (stats.kept, stats.written) == (2, 2)
-    assert Pipeline([FakeSource(rows)]).run_into(repo).written == 0  # type: ignore[arg-type]
+    assert Pipeline([FakeSource(rows)]).run_into(repo).written == 0

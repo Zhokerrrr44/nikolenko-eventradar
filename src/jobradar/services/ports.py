@@ -4,6 +4,7 @@ from collections.abc import Iterable, Iterator
 from typing import Any, Protocol
 
 from ..domain.models import Vacancy
+from .read_models import VacancyRecord
 
 
 class Source(Protocol):
@@ -14,11 +15,25 @@ class Source(Protocol):
     def read(self) -> Iterator[dict[str, Any]]: ...
 
 
-class VacancyRepository(Protocol):
-    """Сховище вакансій: приймає й віддає доменні об'єкти, нічого не кажучи про SQL."""
+class VacancySink(Protocol):
+    """Будь-що, куди можна скласти вакансії. Більшого конвеєру не треба."""
 
     def add_many(self, vacancies: Iterable[Vacancy]) -> int: ...
+
+
+class VacancyRepository(VacancySink, Protocol):
+    """Повне сховище: запис плюс усі запити, потрібні API."""
+
     def count(self) -> int: ...
-    def by_city(self, city: str, limit: int = 20) -> list[Vacancy]: ...
+    def get(self, vacancy_id: int) -> VacancyRecord | None: ...
+    def search(
+        self,
+        city: str | None = None,
+        min_salary: int | None = None,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> list[VacancyRecord]: ...
+    def count_matching(self, city: str | None = None, min_salary: int | None = None) -> int: ...
+    def add_one(self, vacancy: Vacancy) -> VacancyRecord: ...
     def top_cities(self, limit: int = 5) -> list[tuple[str, int]]: ...
     def average_salary(self) -> float | None: ...
