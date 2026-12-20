@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+MIDDLE_THRESHOLD = 1500
 SENIOR_THRESHOLD = 3000
 
 
@@ -27,3 +28,14 @@ class Vacancy:
     @property
     def is_senior_level(self) -> bool:
         return self.salary is not None and self.salary >= SENIOR_THRESHOLD
+
+    @property
+    def salary_band(self) -> str:
+        """Рівень за зарплатою: unknown, junior, middle або senior."""
+        if self.salary is None:
+            return "unknown"
+        if self.salary >= SENIOR_THRESHOLD:
+            return "senior"
+        if self.salary >= MIDDLE_THRESHOLD:
+            return "middle"
+        return "junior"

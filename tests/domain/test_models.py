@@ -58,3 +58,19 @@ def test_equal_vacancies_merge_in_set() -> None:
 )
 def test_is_senior_level(salary: int | None, expected: bool) -> None:
     assert make(salary=salary).is_senior_level is expected
+
+
+@pytest.mark.parametrize(
+    ("salary", "band"),
+    [
+        (None, "unknown"),
+        (500, "junior"),
+        (1499, "junior"),
+        (1500, "middle"),
+        (2999, "middle"),
+        (3000, "senior"),
+        (9000, "senior"),
+    ],
+)
+def test_salary_band(salary: int | None, band: str) -> None:
+    assert make(salary=salary).salary_band == band
