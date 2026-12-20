@@ -1,6 +1,6 @@
 import pytest
 
-from jobradar.domain.parsing import extract_title, parse_salary
+from jobradar.domain.parsing import extract_title, parse_salary, to_vacancy
 from jobradar.domain.text import is_blank, normalize_title
 
 
@@ -53,3 +53,25 @@ def test_extract_title(row: dict[str, object], expected: str) -> None:
 )
 def test_parse_salary(raw: object, expected: int | None) -> None:
     assert parse_salary(raw) == expected
+
+
+def test_to_vacancy_builds_domain_object() -> None:
+    vacancy = to_vacancy(
+        {"title": " Dev ", "company": " Acme  Ltd ", "salary": "10", "city": "Київ"}
+    )
+
+    assert vacancy is not None
+    assert (vacancy.title, vacancy.company, vacancy.salary) == ("dev", "Acme Ltd", 10)
+
+
+@pytest.mark.parametrize(
+    "row", [{"title": "", "company": "A"}, {"title": "Dev", "company": " "}, {"title": "Dev"}]
+)
+def test_to_vacancy_rejects_incomplete_rows(row: dict[str, object]) -> None:
+    assert to_vacancy(row) is None
+
+
+def test_to_vacancy_defaults_city() -> None:
+    vacancy = to_vacancy({"title": "Dev", "company": "A", "city": None})
+
+    assert vacancy is not None and vacancy.city == ""

@@ -1,0 +1,79 @@
+"""Наскрізні тести: застосунок запускається цілком, як його бачить користувач."""
+
+import logging
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from jobradar import logging_setup
+from jobradar.cli import main
+
+
+def test_main_prints_summary(
+    jsonl_file: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr("sys.argv", ["jobradar", str(jsonl_file)])
+
+    main()
+
+    out = capsys.readouterr().out
+    assert "Прочитано записів:   4" in out
+    assert "Залишилось:          2" in out
+
+
+def test_missing_file_exits_with_code_1(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("sys.argv", ["jobradar", str(tmp_path / "no.jsonl")])
+
+    with pytest.raises(SystemExit) as exc:
+        main()
+
+    assert exc.value.code == 1
+
+
+def test_unsupported_type_is_logged_as_error(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    with pytest.raises(SystemExit) as exc:
+        main([str(tmp_path / "data.xml")])
+
+    assert exc.value.code == 1
+    assert "unsupported file type: .xml" in caplog.text
+
+
+def test_preview_reads_only_needed_rows(
+    jsonl_file: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    main([str(jsonl_file), "--preview", "1"])
+
+    out = capsys.readouterr().out
+    assert "Vacancy(title='python developer'" in out
+    assert "прочитано рядків: 1" in out
+
+
+def test_batch_size_counts_batches(jsonl_file: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    main([str(jsonl_file), "--batch-size", "1"])
+
+    assert "Пакетів по 1: 2" in capsys.readouterr().out
+
+
+def test_two_sources_are_reported(
+    jsonl_file: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    csv_path = tmp_path / "extra.csv"
+    csv_path.write_text("title;company;location\nQA;Beta;Одеса\n", encoding="utf-8")
+
+    main([str(jsonl_file), str(csv_path)])
+
+    out = capsys.readouterr().out
+    assert "з jsonl: 2" in out and "з csv: 1" in out
+
+
+def test_setup_configures_root_logger(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[dict[str, Any]] = []
+    monkeypatch.setattr(logging, "basicConfig", lambda **kw: calls.append(kw))
+
+    logging_setup.setup("debug")
+
+    assert calls[0]["level"] == "DEBUG"
+    assert "%(levelname)" in calls[0]["format"]

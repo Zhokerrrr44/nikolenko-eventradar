@@ -24,7 +24,13 @@ target-version = "py312"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-q"
+addopts = "-q --cov=src/jobradar --cov-report=term-missing --cov-fail-under=70"
+
+[tool.coverage.run]
+source = ["src/jobradar"]
+
+[tool.coverage.report]
+exclude_also = ["if __name__ == .__main__.:"]
 
 [tool.mypy]
 python_version = "3.12"
