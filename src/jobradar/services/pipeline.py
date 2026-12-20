@@ -49,7 +49,7 @@ def parse_all(
             yield VacancyIn.model_validate(row).to_domain()
         except ValidationError as exc:
             stats.invalid += 1
-            logger.debug("skip row: %s errors", exc.error_count())
+            logger.debug("skip row: %d validation errors", exc.error_count())
             continue
 
 
@@ -103,5 +103,14 @@ class Pipeline:
 
     def run(self) -> PipelineStats:
         stats = PipelineStats()
+        logger.info("start processing %d source(s)", len(self._sources))
         collect(self.stream(stats), stats)
+        logger.info(
+            "done: kept %d, invalid %d, duplicates %d",
+            stats.kept,
+            stats.invalid,
+            stats.duplicates,
+        )
+        if stats.invalid:
+            logger.warning("skipped %d invalid rows", stats.invalid)
         return stats
