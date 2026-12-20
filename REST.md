@@ -85,7 +85,7 @@ $ curl -s http://127.0.0.1:8000/vacancies/999999                                
 
 ## Тести
 
-`tests/api/test_api.py` — 45 перевірок на `TestClient` з підміною `get_session` /
+`tests/api/test_api.py` — 38 перевірок на `TestClient` з підміною `get_session` /
 `get_repository` (`dependency_overrides`); `tests/api/test_wiring.py` — 4 тести справжнього
 складання без підмін (налаштування з `DB_PATH`, база у `tmp_path`). Усього в проєкті
 205 тестів, покриття 100 %.
