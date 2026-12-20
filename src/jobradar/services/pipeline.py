@@ -14,8 +14,8 @@ from typing import Any
 from pydantic import ValidationError
 
 from ..domain.models import Vacancy
-from ..sources.json_file import read_rows, read_rows_jsonl
-from ..sources.schemas import VacancyIn
+from ..sources.jsonl import read_rows, read_rows_jsonl
+from .schemas import VacancyIn
 
 logger = logging.getLogger(__name__)
 

@@ -6,7 +6,7 @@ from pathlib import Path
 
 from jobradar.domain.parsing import to_vacancy
 from jobradar.services.pipeline import PipelineStats, collect, deduplicate, parse_all
-from jobradar.sources.json_file import read_rows_jsonl
+from jobradar.sources.jsonl import read_rows_jsonl
 
 path = Path("data/large.jsonl")
 

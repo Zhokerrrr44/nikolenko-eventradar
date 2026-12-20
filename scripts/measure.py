@@ -4,7 +4,7 @@ import time
 import tracemalloc
 from pathlib import Path
 
-from jobradar.sources.json_file import read_rows_jsonl
+from jobradar.sources.jsonl import read_rows_jsonl
 
 path = Path("data/large.jsonl")
 
