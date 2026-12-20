@@ -52,22 +52,24 @@ root_package = "jobradar"
 name = "Domain is independent"
 type = "forbidden"
 source_modules = ["jobradar.domain"]
-forbidden_modules = ["jobradar.services", "jobradar.sources", "jobradar.cli"]
+forbidden_modules = ["jobradar.services", "jobradar.sources", "jobradar.storage", "jobradar.api", "jobradar.cli"]
 
 [[tool.importlinter.contracts]]
 name = "Services do not know adapters"
 type = "forbidden"
 source_modules = ["jobradar.services"]
-forbidden_modules = ["jobradar.sources", "jobradar.storage", "jobradar.cli"]
+forbidden_modules = ["jobradar.sources", "jobradar.storage", "jobradar.api", "jobradar.cli"]
 
 [[tool.importlinter.contracts]]
 name = "Storage knows only the domain"
 type = "forbidden"
 source_modules = ["jobradar.storage"]
-forbidden_modules = ["jobradar.services", "jobradar.sources", "jobradar.cli"]
+forbidden_modules = ["jobradar.services", "jobradar.sources", "jobradar.api", "jobradar.cli"]
+# модель читання — частина контракту репозиторію, а не логіка сервісів
+ignored_imports = ["jobradar.storage.repository -> jobradar.services.read_models"]
 
 [[tool.importlinter.contracts]]
 name = "Sources do not know storage"
 type = "forbidden"
 source_modules = ["jobradar.sources"]
-forbidden_modules = ["jobradar.storage", "jobradar.services", "jobradar.cli"]
+forbidden_modules = ["jobradar.storage", "jobradar.services", "jobradar.api", "jobradar.cli"]
