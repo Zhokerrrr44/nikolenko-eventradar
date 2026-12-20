@@ -151,3 +151,28 @@ def test_api_url_adds_api_source(
 
     out = capsys.readouterr().out
     assert "з api: 1" in out and "Львів: 1" in out
+
+
+def test_async_flag_builds_async_source(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import httpx
+
+    rows = [{"title": f"dev {i}", "company": "Acme", "location": "Київ"} for i in range(150)]
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        page = int(request.url.params["page"])
+        return httpx.Response(
+            200, json={"items": rows[(page - 1) * 100 : page * 100], "total": 150}
+        )
+
+    def fake_async_client(
+        base_url: str, token: str = "", concurrency: int = 10
+    ) -> httpx.AsyncClient:
+        return httpx.AsyncClient(transport=httpx.MockTransport(handler), base_url=base_url)
+
+    monkeypatch.setattr("jobradar.cli.make_async_client", fake_async_client)
+
+    main(["--api-url", "http://api.test", "--async-api", "--concurrency", "3"])
+
+    assert "Залишилось:          150" in capsys.readouterr().out
