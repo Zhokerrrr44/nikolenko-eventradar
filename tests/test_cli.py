@@ -77,3 +77,29 @@ def test_setup_configures_root_logger(monkeypatch: pytest.MonkeyPatch) -> None:
 
     assert calls[0]["level"] == "DEBUG"
     assert "%(levelname)" in calls[0]["format"]
+
+
+def test_flag_beats_environment(jsonl_file: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Пріоритет: аргумент командного рядка > змінна середовища > .env."""
+    levels: list[str] = []
+    monkeypatch.setattr("jobradar.cli.setup", levels.append)
+    monkeypatch.setenv("LOG_LEVEL", "ERROR")
+    monkeypatch.setattr("sys.argv", ["jobradar", str(jsonl_file), "--log-level", "DEBUG"])
+
+    main()
+
+    assert levels == ["DEBUG"]
+
+
+def test_environment_beats_env_file(
+    jsonl_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    levels: list[str] = []
+    monkeypatch.setattr("jobradar.cli.setup", levels.append)
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / ".env").write_text("LOG_LEVEL=ERROR\n", encoding="utf-8")
+    monkeypatch.setenv("LOG_LEVEL", "WARNING")
+
+    main([str(jsonl_file)])
+
+    assert levels == ["WARNING"]
