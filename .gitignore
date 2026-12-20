@@ -13,3 +13,4 @@ __pycache__/
 data/large.jsonl
 data/extra.csv
 __pycache__/
+.coverage
