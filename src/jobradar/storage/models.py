@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from sqlalchemy import DateTime, Integer, String, UniqueConstraint
+from sqlalchemy import DateTime, Index, Integer, String, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -17,7 +17,10 @@ class Base(DeclarativeBase):
 
 class VacancyRow(Base):
     __tablename__ = "vacancies"
-    __table_args__ = (UniqueConstraint("title", "company", name="uq_vacancies_title_company"),)
+    __table_args__ = (
+        UniqueConstraint("title", "company", name="uq_vacancies_title_company"),
+        Index("ix_vacancies_city", "city"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     title: Mapped[str] = mapped_column(String(200), nullable=False)
