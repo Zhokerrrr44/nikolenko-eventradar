@@ -1,4 +1,4 @@
-"""Підставний API для заняття № 10.
+"""Підставний API для занять № 10 і № 12.
 
 Розробляти інтеграцію, «стукаючи» в чужий сервіс, незручно й нечемно: ви не керуєте його
 відповідями й швидко впираєтесь в обмеження частоти. Цей сервер уміє відтворювати потрібні
@@ -16,6 +16,7 @@
 
 Запуск:
     python scripts/fake_api.py --port 8099
+    python scripts/fake_api.py --port 8099 --total 2000 --latency 0.1   # заняття № 12
 
 Жодних залежностей: усе зі стандартної бібліотеки. Сервер запускають в окремому вікні
 термінала й лишають працювати на весь час заняття.
@@ -106,10 +107,14 @@ def build_vacancies(count: int = DEFAULT_COUNT) -> list[dict[str, Any]]:
     """
     titles = _titles()
     cities = _plan_cities(count)
+    pairs = len(titles) * len(COMPANIES)
     items: list[dict[str, Any]] = []
     for index in range(count):
         title = titles[index % len(titles)]
         company = COMPANIES[(index // len(titles)) % len(COMPANIES)]
+        lap = index // pairs
+        if lap:  # набір більший за 360 пар: додаємо номер кола, щоб пари лишались унікальні
+            title = f"{title} {lap + 1}"
         items.append(
             {
                 "id": index + 1,
@@ -230,6 +235,7 @@ class FakeApiHandler(BaseHTTPRequestHandler):
     vacancies: ClassVar[list[dict[str, Any]]] = []
     counters: ClassVar[Counters] = Counters()
     slow_seconds: ClassVar[float] = DEFAULT_SLOW
+    latency: ClassVar[float] = 0.0
     quiet: ClassVar[bool] = False
 
     #: чи зараховано це зʼєднання до лічильника
@@ -321,6 +327,8 @@ class FakeApiHandler(BaseHTTPRequestHandler):
         if page is None or per_page is None:
             self._json(HTTPStatus.BAD_REQUEST, {"error": "page і per_page мають бути цілими > 0"})
             return
+        if self.latency:
+            time.sleep(self.latency)  # імітація мережевої затримки (заняття № 12)
         per_page = min(per_page, MAX_PER_PAGE)
         start = (page - 1) * per_page
         items = self.vacancies[start : start + per_page]
@@ -401,7 +409,20 @@ def _positive(query: dict[str, list[str]], name: str, default: int) -> int | Non
 # ──────────────────────────────────────────────────────────────────── запуск
 
 
-def make_server(host: str, port: int, count: int, slow: float, quiet: bool) -> ThreadingHTTPServer:
+class FakeApiServer(ThreadingHTTPServer):
+    """Сервер із довшою чергою очікування.
+
+    У ThreadingHTTPServer черга за замовчуванням — лише п'ять з'єднань: для дослідів із
+    паралельністю (заняття № 12) сервер став би вузьким місцем.
+    """
+
+    request_queue_size = 128
+    daemon_threads = True
+
+
+def make_server(
+    host: str, port: int, count: int, slow: float, quiet: bool, latency: float = 0.0
+) -> ThreadingHTTPServer:
     """Збирає сервер. Винесено окремо, щоб його можна було запустити з тесту."""
     vacancies = build_vacancies(count)
     counters = Counters()
@@ -412,10 +433,9 @@ def make_server(host: str, port: int, count: int, slow: float, quiet: bool) -> T
     Handler.vacancies = vacancies
     Handler.counters = counters
     Handler.slow_seconds = slow
+    Handler.latency = latency
     Handler.quiet = quiet
-    server = ThreadingHTTPServer((host, port), Handler)
-    server.daemon_threads = True
-    return server
+    return FakeApiServer((host, port), Handler)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -426,12 +446,16 @@ def main(argv: list[str] | None = None) -> int:
         help=f"порт (усталено {DEFAULT_PORT}); 0 — обере система",
     )  # fmt: skip
     parser.add_argument(
-        "--count", type=int, default=DEFAULT_COUNT,
+        "--count", "--total", dest="count", type=int, default=DEFAULT_COUNT,
         help=f"скільки вакансій у наборі (усталено {DEFAULT_COUNT})",
     )  # fmt: skip
     parser.add_argument(
         "--slow", type=float, default=DEFAULT_SLOW,
         help=f"затримка маршруту /slow у секундах (усталено {DEFAULT_SLOW:g})",
+    )  # fmt: skip
+    parser.add_argument(
+        "--latency", type=float, default=0.0,
+        help="затримка кожної відповіді /vacancies у секундах (заняття № 12)",
     )  # fmt: skip
     parser.add_argument("--quiet", action="store_true", help="не друкувати кожен запит")
     args = parser.parse_args(argv)
@@ -439,7 +463,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--count має бути додатним")
 
     try:
-        server = make_server(args.host, args.port, args.count, args.slow, args.quiet)
+        server = make_server(args.host, args.port, args.count, args.slow, args.quiet, args.latency)
     except OSError as exc:
         print(f"не вдалося зайняти {args.host}:{args.port} — {exc}", file=sys.stderr)
         print(
@@ -453,6 +477,8 @@ def main(argv: list[str] | None = None) -> int:
     host, port = str(bound[0]), int(bound[1])
     print(f"Підставний API слухає http://{host}:{port}")
     print(f"Вакансій у наборі: {args.count}")
+    if args.latency:
+        print(f"Затримка відповіді: {args.latency * 1000:.0f} мс")
     sys.stdout.flush()
     try:
         server.serve_forever()
